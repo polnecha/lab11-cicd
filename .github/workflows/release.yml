@@ -1,0 +1,63 @@
+name: Publish Docker image and update release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lab11-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: docker.io/${{ secrets.DOCKER_USERNAME }}/devops-psu
+
+    steps:
+      - name: Check out application
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: Build and publish
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: Check out release branch
+        uses: actions/checkout@v4
+        with:
+          ref: release
+          path: release-branch
+
+      - name: Update deployment manifest
+        run: |
+          mkdir -p release-branch/server-k8s-manifests
+          sed "s|IMAGE_PLACEHOLDER|${IMAGE}:${GITHUB_SHA}|g" \
+            deploy-template/app.yml \
+            > release-branch/server-k8s-manifests/app.yml
+
+          cd release-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server-k8s-manifests/app.yml
+
+          if git diff --cached --quiet; then
+            echo "Manifest already references this image."
+          else
+            git commit -m "Deploy ${GITHUB_SHA}"
+            git push origin HEAD:release
+          fi
