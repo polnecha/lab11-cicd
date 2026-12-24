@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: server
-          image: docker.io/pol02/devops-psu:7bb8257c337a4fed207fe54d5f6bb6d3312c74e5
+          image: docker.io/pol02/devops-psu:733ebefc2fc81c61a0673fa8b1956b2c5f86fdb0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
